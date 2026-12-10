@@ -2,6 +2,8 @@
 
 ## Tech rules
 - Engine: Godot 4 (latest stable), GDScript only, Forward+ renderer.
+- Godot path: `"C:\Users\satvi\Downloads\Godot_v4.7.2-stable_win64.exe~\Godot_v4.7.2-stable_win64.exe"` (console binary: `Godot_v4.7.2-stable_win64_console.exe` in the same folder).
+- Verification: after every task, run Godot headless on this project to check for script/parse errors and fix any before reporting done.
 - I am a beginner. Keep code simple and heavily commented, with one script per job.
 - Use typed GDScript (e.g. `var speed: float = 6.0`).
 - Put every tunable number in an `@export` var so I can tweak it in the Godot Inspector.
