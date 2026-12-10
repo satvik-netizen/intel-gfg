@@ -1,6 +1,9 @@
 extends CharacterBody3D
-## Handles third-person character movement, jumping, and dodge-rolling.
+## Handles third-person character state machine (IDLE, MOVE, ATTACK, DODGE),
+## movement, jumping, and dodge-rolling.
 ## Attach this script to the Player CharacterBody3D.
+
+enum State { IDLE, MOVE, ATTACK, DODGE }
 
 # --- Movement Tuning ---
 @export var speed: float = 8.0
@@ -8,30 +11,36 @@ extends CharacterBody3D
 @export var stop_deceleration: float = 80.0
 @export var rotation_speed: float = 14.0
 @export var air_control: float = 0.75
+@export var attack_friction: float = 35.0
 
 # --- Jump & Gravity Tuning ---
 @export var jump_force: float = 11.5
 @export var gravity_scale: float = 3.5
 @export var fall_gravity_multiplier: float = 2.0
+@export var jump_buffer_time: float = 0.12
 
 # --- Dodge-Roll Tuning ---
 @export var dodge_speed: float = 16.0
 @export var dodge_time: float = 0.3
 @export var dodge_cooldown: float = 0.5
 @export var dodge_invincibility_time: float = 0.2
+@export var dodge_jump_delay: float = 0.08
 @export var dodge_squash_scale: Vector3 = Vector3(1.2, 0.6, 1.2)
 @export var squash_recovery_speed: float = 18.0
 
 # Read by combat scripts in later milestones (true during the start of a dodge).
 var is_invincible: bool = false
+var current_state: State = State.IDLE
 
 @onready var visuals: Node3D = $Visuals
 @onready var camera_pivot: Node3D = $CameraPivot
+@onready var combat: PlayerCombat = $PlayerCombat
 
 var _base_gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 var _dodge_timer: float = 0.0
 var _cooldown_timer: float = 0.0
 var _invincibility_timer: float = 0.0
+var _jump_buffer_timer: float = 0.0
 var _dodge_direction: Vector3 = Vector3.ZERO
 
 
@@ -40,29 +49,75 @@ func _physics_process(delta: float) -> void:
 
 	var move_dir: Vector3 = _get_camera_relative_input()
 
-	# Check if the player wants to start a dodge-roll (works on ground and mid-air).
-	if Input.is_action_just_pressed("dodge") and _can_dodge():
-		_start_dodge(move_dir)
+	# Buffer jump presses outside of ATTACK so dodge-to-jump feels immediate.
+	if current_state != State.ATTACK and Input.is_action_just_pressed("jump"):
+		_jump_buffer_timer = jump_buffer_time
 
-	if _dodge_timer > 0.0:
-		# During a dodge, pause gravity briefly and dash at dodge_speed.
-		velocity.x = _dodge_direction.x * dodge_speed
-		velocity.y = 0.0
-		velocity.z = _dodge_direction.z * dodge_speed
-		visuals.scale = dodge_squash_scale
-	else:
-		_apply_gravity(delta)
-		# Normal movement: accelerate quickly toward target velocity, or stop quickly.
-		_handle_movement(move_dir, delta)
-		_handle_jump()
-		_rotate_visuals(move_dir, delta)
-		# Smoothly return the capsule from squashed scale back to normal.
-		visuals.scale = visuals.scale.lerp(Vector3.ONE, minf(1.0, squash_recovery_speed * delta))
+	if current_state == State.DODGE:
+		var dodge_elapsed: float = dodge_time - _dodge_timer
+		var can_jump_out: bool = _jump_buffer_timer > 0.0 and is_on_floor() and dodge_elapsed >= dodge_jump_delay
+
+		if can_jump_out:
+			# Cancel dodge into a jump as soon as dodge_jump_delay has passed.
+			_dodge_timer = 0.0
+			_cooldown_timer = dodge_cooldown
+			_invincibility_timer = 0.0
+			is_invincible = false
+			current_state = State.MOVE if move_dir.length_squared() > 0.001 else State.IDLE
+			velocity.y = jump_force
+			_jump_buffer_timer = 0.0
+		elif _dodge_timer <= 0.0:
+			# Transition straight into movement on the same frame the dodge ends.
+			current_state = State.MOVE if move_dir.length_squared() > 0.001 else State.IDLE
+		else:
+			# During a dodge, pause gravity briefly and dash at dodge_speed.
+			velocity.x = _dodge_direction.x * dodge_speed
+			velocity.y = 0.0
+			velocity.z = _dodge_direction.z * dodge_speed
+			visuals.scale = dodge_squash_scale
+
+	if current_state == State.ATTACK:
+		# Dodge can cancel an attack's recovery window.
+		if Input.is_action_just_pressed("dodge") and combat.can_dodge_cancel() and _can_dodge():
+			combat.cancel_attack()
+			_start_dodge(move_dir)
+		else:
+			var still_attacking: bool = combat.process_attack(delta, move_dir)
+			if not still_attacking:
+				current_state = State.MOVE if move_dir.length_squared() > 0.001 else State.IDLE
+			else:
+				# No moving or jumping mid-attack; decelerate the forward lunge smoothly.
+				_apply_gravity(delta)
+				velocity.x = move_toward(velocity.x, 0.0, attack_friction * delta)
+				velocity.z = move_toward(velocity.z, 0.0, attack_friction * delta)
+				visuals.scale = visuals.scale.lerp(Vector3.ONE, minf(1.0, squash_recovery_speed * delta))
+
+	if current_state == State.IDLE or current_state == State.MOVE:
+		if Input.is_action_just_pressed("dodge") and _can_dodge():
+			_start_dodge(move_dir)
+		elif Input.is_action_just_pressed("light_attack"):
+			current_state = State.ATTACK
+			combat.start_light_attack(move_dir)
+		elif Input.is_action_just_pressed("heavy_attack"):
+			current_state = State.ATTACK
+			combat.start_heavy_attack(move_dir)
+		else:
+			current_state = State.MOVE if move_dir.length_squared() > 0.001 else State.IDLE
+			_apply_gravity(delta)
+			# Normal movement: accelerate quickly toward target velocity, or stop quickly.
+			_handle_movement(move_dir, delta)
+			_handle_jump()
+			_rotate_visuals(move_dir, delta)
+			# Smoothly return the capsule from squashed scale back to normal.
+			visuals.scale = visuals.scale.lerp(Vector3.ONE, minf(1.0, squash_recovery_speed * delta))
 
 	move_and_slide()
 
 
 func _update_timers(delta: float) -> void:
+	if _jump_buffer_timer > 0.0:
+		_jump_buffer_timer -= delta
+
 	# Count down invincibility independently so only the first 0.2s of the dodge is invincible.
 	if _invincibility_timer > 0.0:
 		_invincibility_timer -= delta
@@ -126,8 +181,9 @@ func _handle_movement(move_dir: Vector3, delta: float) -> void:
 
 
 func _handle_jump() -> void:
-	if Input.is_action_just_pressed("jump") and is_on_floor():
+	if _jump_buffer_timer > 0.0 and is_on_floor():
 		velocity.y = jump_force
+		_jump_buffer_timer = 0.0
 
 
 func _rotate_visuals(move_dir: Vector3, delta: float) -> void:
@@ -144,6 +200,7 @@ func _can_dodge() -> bool:
 
 
 func _start_dodge(move_dir: Vector3) -> void:
+	current_state = State.DODGE
 	_dodge_timer = dodge_time
 	_invincibility_timer = dodge_invincibility_time
 	is_invincible = true
