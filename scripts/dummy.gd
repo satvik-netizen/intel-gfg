@@ -296,6 +296,8 @@ func _on_hurtbox_hit_received(incoming_hitbox: Hitbox) -> void:
 		final_knockback *= riposte_knockback_multiplier
 		GameFeel.hit_stop(riposte_hit_stop)
 		GameFeel.camera_shake(riposte_shake_strength, riposte_shake_duration)
+		# Anime impact frame: pixelated circle around the dummy's chest.
+		GameFeel.impact_frame(global_position + Vector3.UP * 1.0)
 
 	_current_health = maxf(0.0, _current_health - final_damage)
 	velocity = final_knockback

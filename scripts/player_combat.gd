@@ -189,6 +189,9 @@ func _begin_attack(attack_type: AttackType, move_dir: Vector3) -> void:
 
 	var lunge_speed: float = 0.0
 
+	# Tell enemies whether this is a heavy hit (heavy hits on a staggered enemy = riposte).
+	_hitbox.is_heavy = (attack_type == AttackType.HEAVY)
+
 	match attack_type:
 		AttackType.LIGHT_1:
 			_phase_timer = light_1_startup

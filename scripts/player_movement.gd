@@ -35,6 +35,7 @@ var current_state: State = State.IDLE
 @onready var visuals: Node3D = $Visuals
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var combat: PlayerCombat = $PlayerCombat
+@onready var defense: PlayerDefense = $PlayerDefense
 
 var _base_gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 var _dodge_timer: float = 0.0
@@ -96,13 +97,16 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("dodge") and _can_dodge():
 			_start_dodge(move_dir)
 		elif Input.is_action_just_pressed("light_attack"):
+			defense.stop_block()
 			current_state = State.ATTACK
 			combat.start_light_attack(move_dir)
 		elif Input.is_action_just_pressed("heavy_attack"):
+			defense.stop_block()
 			current_state = State.ATTACK
 			combat.start_heavy_attack(move_dir)
 		else:
 			current_state = State.MOVE if move_dir.length_squared() > 0.001 else State.IDLE
+			_update_block()
 			_apply_gravity(delta)
 			# Normal movement: accelerate quickly toward target velocity, or stop quickly.
 			_handle_movement(move_dir, delta)
@@ -167,10 +171,23 @@ func _get_camera_relative_input() -> Vector3:
 	return direction
 
 
+## Hold the block key (Q / LB) to block. Pressing it starts the parry window (see PlayerDefense).
+func _update_block() -> void:
+	var wants_block: bool = Input.is_action_pressed("block")
+	if wants_block and not defense.is_blocking():
+		defense.start_block()
+	elif not wants_block and defense.is_blocking():
+		defense.stop_block()
+
+
 func _handle_movement(move_dir: Vector3, delta: float) -> void:
 	var control: float = 1.0 if is_on_floor() else air_control
-	var target_vx: float = move_dir.x * speed
-	var target_vz: float = move_dir.z * speed
+	# Walk slower while blocking.
+	var current_speed: float = speed
+	if defense.is_blocking():
+		current_speed *= defense.block_speed_multiplier
+	var target_vx: float = move_dir.x * current_speed
+	var target_vz: float = move_dir.z * current_speed
 
 	# Choose high acceleration when moving, or even higher deceleration when stopping.
 	var rate: float = acceleration if move_dir != Vector3.ZERO else stop_deceleration
@@ -200,6 +217,7 @@ func _can_dodge() -> bool:
 
 
 func _start_dodge(move_dir: Vector3) -> void:
+	defense.stop_block()
 	current_state = State.DODGE
 	_dodge_timer = dodge_time
 	_invincibility_timer = dodge_invincibility_time

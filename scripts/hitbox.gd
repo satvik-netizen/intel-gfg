@@ -38,16 +38,18 @@ func _ready() -> void:
 ## Turns on the hitbox for an attack's active frames and resets the per-attack hit list.
 func activate() -> void:
 	_hit_targets.clear()
-	monitoring = true
-	monitorable = true
+	# set_deferred = change it at a safe moment. Changing these directly while Godot is
+	# in the middle of a hit callback (e.g. a parry) causes errors and a stuck hitbox.
+	set_deferred("monitoring", true)
+	set_deferred("monitorable", true)
 	if debug_mesh != null:
 		debug_mesh.visible = true
 
 
 ## Turns off the hitbox when the attack leaves its active phase (or is cancelled).
 func deactivate() -> void:
-	monitoring = false
-	monitorable = false
+	set_deferred("monitoring", false)
+	set_deferred("monitorable", false)
 	if debug_mesh != null:
 		debug_mesh.visible = false
 

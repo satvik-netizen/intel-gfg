@@ -1,9 +1,15 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_movement.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/third_person_camera.gd" id="2_camera"]
 [ext_resource type="Script" path="res://scripts/hitbox.gd" id="3_hitbox"]
 [ext_resource type="Script" path="res://scripts/player_combat.gd" id="4_combat"]
+[ext_resource type="Script" path="res://scripts/hurtbox.gd" id="5_hurtbox"]
+[ext_resource type="Script" path="res://scripts/player_defense.gd" id="6_defense"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
+radius = 0.48
+height = 1.9
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.4
@@ -36,7 +42,7 @@ albedo_color = Color(1, 0.15, 0.15, 0.45)
 material = SubResource("StandardMaterial3D_hitbox")
 size = Vector3(1.1, 1.0, 1.3)
 
-[node name="Player" type="CharacterBody3D"]
+[node name="Player" type="CharacterBody3D" groups=["player"]]
 script = ExtResource("1_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
@@ -68,6 +74,39 @@ mesh = SubResource("BoxMesh_hitbox")
 
 [node name="PlayerCombat" type="Node" parent="."]
 script = ExtResource("4_combat")
+
+[node name="PlayerDefense" type="Node" parent="."]
+script = ExtResource("6_defense")
+
+[node name="Hurtbox" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 8
+script = ExtResource("5_hurtbox")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="HealthPanel" type="PanelContainer" parent="HUD"]
+custom_minimum_size = Vector2(240, 0)
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 260.0
+offset_bottom = 70.0
+
+[node name="VBox" type="VBoxContainer" parent="HUD/HealthPanel"]
+layout_mode = 2
+
+[node name="HealthLabel" type="Label" parent="HUD/HealthPanel/VBox"]
+layout_mode = 2
+text = "HP"
+
+[node name="HealthBar" type="ProgressBar" parent="HUD/HealthPanel/VBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+show_percentage = false
 
 [node name="CameraPivot" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
