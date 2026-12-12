@@ -12,6 +12,10 @@ signal hit_confirmed(hurtbox: Area3D)
 @export var knockback: Vector3 = Vector3.ZERO
 ## True for heavy/powered attacks (used for stronger hit-stop, camera shake, and later impact frames).
 @export var is_powered: bool = false
+## True when this hitbox comes from a Heavy attack (used for Riposte checks on staggered targets).
+@export var is_heavy: bool = false
+## Optional reference to the character node that owns this hitbox (so parries/blocks can affect the attacker).
+@export var attacker: Node = null
 
 ## Optional child MeshInstance3D used to visualize the hitbox while active.
 @onready var debug_mesh: MeshInstance3D = get_node_or_null("DebugMesh") as MeshInstance3D

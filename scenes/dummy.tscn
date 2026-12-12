@@ -1,7 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/dummy.gd" id="1_dummy"]
 [ext_resource type="Script" path="res://scripts/hurtbox.gd" id="2_hurtbox"]
+[ext_resource type="Script" path="res://scripts/hitbox.gd" id="3_hitbox"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dummy"]
 radius = 0.4
@@ -14,6 +15,18 @@ albedo_color = Color(0.95, 0.48, 0.1, 1)
 material = SubResource("StandardMaterial3D_dummy")
 radius = 0.4
 height = 1.8
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
+size = Vector3(1.1, 1.0, 1.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hitbox"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.15, 0.15, 0.45)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hitbox"]
+material = SubResource("StandardMaterial3D_hitbox")
+size = Vector3(1.1, 1.0, 1.3)
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
 radius = 0.48
@@ -32,6 +45,19 @@ shape = SubResource("CapsuleShape3D_dummy")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 mesh = SubResource("CapsuleMesh_dummy")
 
+[node name="Hitbox" type="Area3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -1.05)
+collision_layer = 8
+collision_mask = 4
+script = ExtResource("3_hitbox")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Visuals/Hitbox"]
+shape = SubResource("BoxShape3D_hitbox")
+
+[node name="DebugMesh" type="MeshInstance3D" parent="Visuals/Hitbox"]
+visible = false
+mesh = SubResource("BoxMesh_hitbox")
+
 [node name="Hurtbox" type="Area3D" parent="."]
 collision_layer = 16
 collision_mask = 2
@@ -40,3 +66,31 @@ script = ExtResource("2_hurtbox")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
 shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="StatusSprite" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+pixel_size = 0.008
+billboard = 1
+
+[node name="StatusViewport" type="SubViewport" parent="."]
+transparent_bg = true
+size = Vector2i(140, 28)
+render_target_update_mode = 4
+
+[node name="BarsContainer" type="VBoxContainer" parent="StatusViewport"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 4
+
+[node name="HealthBar" type="ProgressBar" parent="StatusViewport/BarsContainer"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+show_percentage = false
+
+[node name="PostureBar" type="ProgressBar" parent="StatusViewport/BarsContainer"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+show_percentage = false
